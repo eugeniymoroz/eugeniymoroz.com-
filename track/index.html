@@ -1143,6 +1143,10 @@
   .st-btn .plan-for .stage-date{color:var(--amber)}
   .st-btn .plan-for.empty .stage-date{color:#55555b;border-bottom:1px dashed #3a3a40}
   .st-btn .plan-for:hover .stage-date{color:var(--white)}
+
+  .dtpop-fields select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);font:inherit;font-size:13px;padding:8px 10px}
+  .dtpop-fields[hidden]{display:none}
+  .dtpop-fields.dtpop-month{grid-template-columns:1fr 1fr!important}
 </style>
 </head>
 <body>
@@ -1415,6 +1419,10 @@
   <div class="dtpop-fields">
     <label><span>Date</span><input type="date" id="dtPopDate"></label>
     <label id="dtPopTimeWrap"><span>Time</span><input type="time" id="dtPopTime" step="300"></label>
+  </div>
+  <div class="dtpop-fields dtpop-month" id="dtPopMonthWrap" hidden>
+    <label><span>Month</span><select id="dtPopMonth"></select></label>
+    <label><span>Year</span><select id="dtPopYear"></select></label>
   </div>
   <div class="dtpop-actions">
     <button type="button" class="btn dtpop-clear" id="dtPopClear">Clear</button>
@@ -2408,7 +2416,7 @@
     var plan = s==="planned" ?
         '<span class="plan-arrow">→</span>'+
         '<button type="button" class="dt-wrap stage-dt plan-for'+(p.startAt?'':' empty')+'" data-act="date-edit" data-field="planned_for" title="Roughly when the work happens">'+
-          '<span class="stage-date dt-disp">'+(p.startAt ? '~'+esc(fmtShortDate(p.startAt)) : 'when?')+'</span></button>' : '';
+          '<span class="stage-date dt-disp">'+(p.startAt ? '~'+esc(new Date(p.startAt.slice(0,7)+"-01T00:00:00").toLocaleDateString("en-US",{month:"short",year:"numeric"})) : 'when?')+'</span></button>' : '';
     return '<div class="stages"><div class="stage st-btn is-active '+STAGE_CLS[s]+'">'+
         '<button class="stage-name" data-act="stage-next" title="Tap → '+STAGE_LABEL[next]+'"><i class="st-dot"></i>'+STAGE_LABEL[s]+'</button>'+
         '<button type="button" class="dt-wrap stage-dt" data-act="date-edit" data-field="'+s+'" title="'+(s==="planned"?'Added to the base':'Change date')+'">'+
@@ -2876,7 +2884,7 @@
     session:     {key:"sessionAt",  time:true,  clear:false, label:function(p){ return (p.sessionMode==="offline"?"Offline":"Online")+" session"; }},
     due:         {key:"due",        time:false, clear:true,  label:function(){ return "Deadline"; }},
     planned:     {key:"plannedAt",  time:false, clear:true,  label:function(){ return "Planned — added on"; }},
-    planned_for: {key:"startAt",    time:false, clear:true,  label:function(){ return "Planned — work approx. on"; }},
+    planned_for: {key:"startAt",    time:false, clear:true,  month:true, label:function(){ return "Planned — roughly in"; }},
     in_progress: {key:"progressAt", time:false, clear:true,  label:function(){ return "In progress — date"; }},
     done:        {key:"doneAt",     time:false, clear:true,  label:function(){ return "Completed — date"; }},
     paid:        {key:"paidAt",     time:false, clear:false, label:function(){ return "Paid — date"; }}
@@ -2892,12 +2900,26 @@
     document.getElementById("dtPopTitle").textContent = (projName(p)||"Untitled") + " · " + f.label(p);
     document.getElementById("dtPopClear").hidden = !(f.clear && p[f.key]);
     pop.classList.toggle("date-only", !f.time);
+    // month + year only (rough plan): stored as YYYY-MM-01
+    pop.querySelector(".dtpop-fields:not(.dtpop-month)").hidden = !!f.month;
+    document.getElementById("dtPopMonthWrap").hidden = !f.month;
+    if(f.month){
+      // two columns: short month | year
+      var ms = document.getElementById("dtPopMonth"), ys = document.getElementById("dtPopYear"), y0 = new Date().getFullYear();
+      ms.innerHTML = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].map(function(m,i){ return '<option value="'+String(i+1).padStart(2,"0")+'">'+m+'</option>'; }).join("");
+      // empty → this month of the current year; the year list starts with the current year
+      var nw = new Date();
+      var cur = p[f.key] ? p[f.key].slice(0,7) : y0+"-"+String(nw.getMonth()+1).padStart(2,"0");
+      var yrs = [y0,y0+1,y0+2]; if(yrs.indexOf(+cur.slice(0,4))<0) yrs.push(+cur.slice(0,4));
+      ys.innerHTML = yrs.sort().map(function(y){ return '<option>'+y+'</option>'; }).join("");
+      ms.value = cur.slice(5,7); ys.value = cur.slice(0,4);
+    }
     pop.hidden = false;
     var r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
     var left = Math.min(Math.max(12, r.left + r.width/2 - w/2), window.innerWidth - w - 12);
     var top = r.bottom + 8; if(top + h > window.innerHeight - 12) top = Math.max(12, r.top - h - 8);
     pop.style.left = left + "px"; pop.style.top = top + "px";
-    setTimeout(function(){ document.getElementById("dtPopDate").focus(); }, 30);
+    setTimeout(function(){ document.getElementById(f.month ? "dtPopMonth" : "dtPopDate").focus(); }, 30);
   }
   function openSessionPicker(p, anchor){ openDatePicker(p, "session", anchor); }
   function closeSessionPicker(){ document.getElementById("dtPop").hidden = true; dtPopProject = null; dtPopField = null; }
@@ -2909,6 +2931,7 @@
   }
   function saveSessionPicker(){
     var f = DATE_FIELDS[dtPopField]; if(!f) return;
+    if(f.month){ applyDatePicker(document.getElementById("dtPopYear").value + "-" + document.getElementById("dtPopMonth").value + "-01"); return; }
     var d = document.getElementById("dtPopDate").value;
     if(!d){ document.getElementById("dtPopDate").focus(); return; }
     if(f.time){ var t = document.getElementById("dtPopTime").value || "00:00"; applyDatePicker(d + "T" + t.slice(0,5)); }
@@ -3610,6 +3633,7 @@
     if(k==="mode") return MODE_LABEL[v] || v;
     if(k==="type") return (typeof TYPE_LABEL!=="undefined" && TYPE_LABEL[v]) || v;
     if(k==="starts_at") return fmtSessionDateTime(v) + " (Kyiv)";
+    if(k==="start_at") return new Date(String(v).slice(0,7)+"-01T00:00:00").toLocaleDateString("en-US",{month:"short",year:"numeric"});
     if(/_at$/.test(k) || k==="due") return fmtShortDate(String(v).slice(0,10)) || v;
     if(k==="num") return "#" + fmtNum(v);
     return String(v);
