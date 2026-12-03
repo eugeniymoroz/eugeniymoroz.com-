@@ -1137,6 +1137,9 @@
   .att-item.att-expected .att-k{color:var(--mist)}
   .att-item.att-pay .att-k{color:var(--emerald)}
   body.drawer-desk .m-drawer-body .attention .att-head{display:none}
+
+  .att-item.att-start .att-k{color:var(--blue)}
+  .att-item.att-start-soon .att-k{color:var(--amber)}
 </style>
 </head>
 <body>
@@ -1499,9 +1502,15 @@
         </select>
       </div>
     </div>
-    <div class="field">
-      <label for="fDue">Deadline</label>
-      <input id="fDue" type="date">
+    <div class="field-row">
+      <div class="field">
+        <label for="fStart">Work starts</label>
+        <input id="fStart" type="date">
+      </div>
+      <div class="field">
+        <label for="fDue">Deadline</label>
+        <input id="fDue" type="date">
+      </div>
     </div>
     <div class="field" id="fSessWrap">
       <label>Sessions</label>
@@ -1874,7 +1883,7 @@
     return { id:p.id, project:p.project||"", type:p.type||"commercial", status:p.status||"planned",
       director:p.director||"", dop:p.dop||"", producer:p.producer||"", amount:Number(p.amount)||0,
       amount_cur:p.amountCur||state.currency||"USD",
-      due:p.due||"", paid:!!p.paid, notes:p.notes||"",
+      due:p.due||"", start_at:p.startAt||null, paid:!!p.paid, notes:p.notes||"",
       planned_at:p.plannedAt||null, progress_at:p.progressAt||null, done_at:p.doneAt||null,
       paid_at:p.paidAt||null,
       expected:!!p.expected, client:p.client||"", paid_fx:p.paidFx||null, invoice_no:p.invoiceNo||null, num:p.num||null };
@@ -1960,7 +1969,7 @@
         return { id:r.id, project:r.project, type:r.type, status:r.status,
           director:r.director, dop:r.dop, producer:r.producer, amount:Number(r.amount)||0,
           amountCur:r.amount_cur||"USD",
-          due:r.due||"", paid:!!r.paid, notes:r.notes||"", createdAt:new Date(r.created_at).getTime(),
+          due:r.due||"", startAt:r.start_at||"", paid:!!r.paid, notes:r.notes||"", createdAt:new Date(r.created_at).getTime(),
           plannedAt:r.planned_at||"", progressAt:r.progress_at||"", doneAt:r.done_at||"", paidAt:r.paid_at||"",
           sessionAt:r.session_at||"", sessionMode:r.session_mode||"", expected:!!r.expected,
           client:r.client||"", paidFx:r.paid_fx||null, invoiceNo:r.invoice_no||"", num:r.num||null };
@@ -2685,7 +2694,7 @@
   function daysBetween(a, b){ return Math.round((new Date(b+"T00:00:00") - new Date(a+"T00:00:00"))/86400000); }
   var attOpen = false;
   /* ---------- side feed (drawer): needs attention · sessions · payments — always current (19.11.2026) ---------- */
-  var SESS_AHEAD_DAYS = 30, DUE_SOON_DAYS = 7;
+  var SESS_AHEAD_DAYS = 30, DUE_SOON_DAYS = 7, COMING_DAYS = 60, START_SOON_DAYS = 7;
   function renderAttention(){
     var box = document.getElementById("attention"); if(!box) return;
     var today = todayStr(), items = [];
@@ -2694,8 +2703,23 @@
     var weekLocal = localPlus(7), aheadLocal = localPlus(SESS_AHEAD_DAYS);
     var dueSoon = (function(d){ d.setDate(d.getDate()+DUE_SOON_DAYS); return d.toISOString().slice(0,10); })(new Date());
     function money(p){ return revealed ? esc(moneyNative(p.amount, p.amountCur||"USD")) : maskFig(); }
+    var comingLimit = (function(d){ d.setDate(d.getDate()+COMING_DAYS); return d.toISOString().slice(0,10); })(new Date());
     state.projects.forEach(function(p){
       var name = esc(projName(p)||"Untitled");
+      // coming up: work booked ahead — explicit start date, or (for planned work) its first session
+      var st = p.startAt || "", from = "start";
+      if(!st && p.status==="planned"){
+        var first = sessionsOf(p.id).map(function(x){ return x.startsAt.slice(0,10); }).filter(function(d){ return d >= today; }).sort()[0];
+        if(first){ st = first; from = "session"; }
+      }
+      if(st && st >= today && st <= comingLimit && p.status!=="done"){
+        var sd = daysBetween(today, st), wk = Math.round(sd/7);
+        var inTxt = sd===0 ? 'today' : sd===1 ? 'tomorrow' : sd < 14 ? 'in '+sd+' days' : 'in '+wk+' weeks';
+        var dTxt = new Date(st+"T00:00:00").toLocaleDateString("en-US",{weekday:"short",day:"numeric",month:"short"});
+        var soon = sd <= START_SOON_DAYS;
+        items.push({g: soon ? "att" : "up", k: soon ? "start-soon" : "start", urgent: soon ? 1 : 0, sort:(soon?"1":"4")+st, id:p.id,
+          html:'<b>'+name+'</b> — '+(from==="session"?'first session ':'starts ')+inTxt+' · '+esc(dTxt)+(p.client?' · '+esc(p.client):'')+(p.amount?' · '+money(p):'')});
+      }
       if(p.due && p.status!=="done" && !p.paid){
         if(p.due < today)
           items.push({g:"att", k:"over", urgent:1, sort:"0"+p.due, id:p.id, html:'<b>'+name+'</b> — deadline passed '+esc(fmtNumericDate(p.due))+' ('+daysBetween(p.due, today)+'d ago)'});
@@ -2728,14 +2752,14 @@
     if(badge){ badge.textContent = urgentN; badge.hidden = !urgentN; }
     document.body.classList.toggle("att-empty", !items.length);
     items.sort(function(a,b){ return a.sort < b.sort ? -1 : 1; });
-    var LBL = {over:"Overdue", due:"Deadline soon", "pay-late":"Payment late", pay:"Awaiting payment", expected:"Expected", session:"Session", today:"Today"};
-    var GROUPS = [["att","Needs attention"],["sess","Sessions · next "+SESS_AHEAD_DAYS+" days"],["pay","Payments"]];
+    var LBL = {"start-soon":"Starts soon", start:"Booked", over:"Overdue", due:"Deadline soon", "pay-late":"Payment late", pay:"Awaiting payment", expected:"Expected", session:"Session", today:"Today"};
+    var GROUPS = [["att","Needs attention"],["sess","Sessions · next "+SESS_AHEAD_DAYS+" days"],["up","Coming up · next "+COMING_DAYS+" days"],["pay","Payments"]];
     var html = GROUPS.map(function(g){
       var list = items.filter(function(i){ return i.g===g[0]; });
       return '<div class="feed-sec"><div class="feed-h"><span>'+g[1]+'</span><span class="att-count">'+list.length+'</span></div>'+
         (list.length ? list.map(function(it){
           return '<button class="att-item att-'+it.k+'" data-id="'+esc(it.id)+'"><span class="att-k">'+LBL[it.k]+'</span><span class="att-t">'+it.html+'</span></button>';
-        }).join("") : '<div class="feed-empty">'+(g[0]==="att" ? 'All clear' : g[0]==="sess" ? 'No sessions booked' : 'Nothing to collect')+'</div>')+
+        }).join("") : '<div class="feed-empty">'+(g[0]==="att" ? 'All clear' : g[0]==="sess" ? 'No sessions booked' : g[0]==="up" ? 'Nothing booked ahead yet' : 'Nothing to collect')+'</div>')+
       '</div>';
     }).join("");
     box.classList.add("att-compact");
@@ -2753,7 +2777,7 @@
   function quickAdd(){
     var p = { id:uid(), num:nextProjectNum(), createdAt:Date.now(), project:"", type:"commercial", status:"planned",
       paid:false, amount:0, amountCur:state.currency, client:"", director:"", dop:"", producer:"", due:"", notes:"",
-      plannedAt:todayStr(), progressAt:"", doneAt:"", paidAt:"", sessionAt:"", sessionMode:"", expected:false };
+      plannedAt:todayStr(), progressAt:"", doneAt:"", paidAt:"", sessionAt:"", sessionMode:"", expected:false, startAt:"" };
     state.projects.push(p);
     ui.month = currentYM(); populateYearJump(); updateMonthLabel();   // new project shows in the current month
     renderAll(); save(); cloudUpsert(p);
@@ -2795,7 +2819,7 @@
     document.getElementById("formTabs").hidden = true; setFormTab("details");
     setVal("fName",""); setVal("fType","commercial"); setVal("fStatus","planned");
     setVal("fClient",""); setVal("fDirector",""); setVal("fDop",""); setVal("fProducer","");
-    setVal("fAmount",""); setVal("fAmountCur",state.currency); setVal("fDue",""); setVal("fNotes","");
+    setVal("fAmount",""); setVal("fAmountCur",state.currency); setVal("fDue",""); setVal("fStart",""); setVal("fNotes","");
     document.getElementById("fSessWrap").hidden = true;   // add sessions from the card once the project exists
     document.getElementById("fPaid").checked=false;
     buildDatalists(); clearErrors(); showOverlay("formOverlay");
@@ -2807,7 +2831,7 @@
     document.getElementById("formTabs").hidden = false; setFormTab("details");
     setVal("fName",projName(p)); setVal("fType",p.type||"commercial"); setVal("fStatus",p.status||"planned");
     setVal("fClient",p.client||""); setVal("fDirector",p.director||""); setVal("fDop",p.dop||""); setVal("fProducer",p.producer||"");
-    setVal("fAmount",(p.amount!=null?p.amount:"")); setVal("fAmountCur",p.amountCur||"USD"); setVal("fDue",p.due||""); setVal("fNotes",p.notes||"");
+    setVal("fAmount",(p.amount!=null?p.amount:"")); setVal("fAmountCur",p.amountCur||"USD"); setVal("fDue",p.due||""); setVal("fStart",p.startAt||""); setVal("fNotes",p.notes||"");
     var sc = sessionsOf(p.id).length;
     document.getElementById("fSessWrap").hidden = false;
     document.getElementById("fSessBtn").textContent = sc ? ("Manage sessions · " + sc) : "+ Add session";
@@ -2841,6 +2865,7 @@
       amountCur:document.getElementById("fAmountCur").value||"USD",
       status:document.getElementById("fStatus").value,
       due:document.getElementById("fDue").value||"",
+      startAt:document.getElementById("fStart").value||"",
       paid:document.getElementById("fPaid").checked,
       notes:document.getElementById("fNotes").value.trim()
     };
@@ -3588,7 +3613,7 @@
   /* ---------- history of changes (table project_history, written by DB triggers) ---------- */
   var HIST_FIELD = {project:"Name", type:"Type", status:"Status", client:"Client", director:"Director", dop:"DOP", producer:"Producer",
     amount:"Amount", amount_cur:"Currency", due:"Deadline", paid:"Payment", paid_at:"Paid on", expected:"Deferred", expected_pay:"Expected payment",
-    notes:"Notes", planned_at:"Planned date", progress_at:"In progress date", done_at:"Completed date", invoice_no:"Invoice", num:"Number",
+    notes:"Notes", start_at:"Work starts", planned_at:"Planned date", progress_at:"In progress date", done_at:"Completed date", invoice_no:"Invoice", num:"Number",
     starts_at:"Date", mode:"Mode", note:"Note", tz_city:"Client city"};
   function histVal(k, v){
     if(v===null || v===undefined || v==="") return "—";
