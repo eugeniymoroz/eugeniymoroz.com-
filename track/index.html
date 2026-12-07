@@ -226,7 +226,7 @@
   .sess-btn .dt-disp{max-width:220px;overflow:hidden;text-overflow:ellipsis}
   /* sessions editor */
   .sess-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
-  .sess-row{display:grid;grid-template-columns:1.1fr .8fr 1.5fr .8fr 1.2fr auto;gap:6px;align-items:center}
+  .sess-row{display:grid;grid-template-columns:1.1fr .8fr 1.5fr .8fr 1.2fr auto auto;gap:6px;align-items:center}
   .tzp{position:relative;min-width:0}
   .sess-row .tzp-in{padding-right:62px}
   .tzp-t{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:600;color:var(--white);font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
@@ -257,7 +257,8 @@
   .sess-add{width:100%;border-style:dashed}
   .sess-hint{font-size:11.5px;color:#5a5a60;margin-top:10px}
   @media (max-width:600px){
-    .sess-row{grid-template-columns:1fr 1fr auto;grid-template-areas:"d t x" "z z z" "m n n" "h h h";padding-bottom:10px;border-bottom:1px solid var(--line-soft)}
+    .sess-row{grid-template-columns:1fr 1fr auto auto;grid-template-areas:"d t b x" "z z z z" "m n n n" "h h h h";padding-bottom:10px;border-bottom:1px solid var(--line-soft)}
+    .sess-row .sess-tbc{grid-area:b}
     .sess-row .f-d{grid-area:d}.sess-row .f-t{grid-area:t}.sess-row .f-z{grid-area:z}.sess-row .f-m{grid-area:m}.sess-row .f-n{grid-area:n}.sess-row .sess-x{grid-area:x}.sess-row .sess-tz{grid-area:h}
   }
   /* session picker */
@@ -1147,6 +1148,19 @@
   .dtpop-fields select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);font:inherit;font-size:13px;padding:8px 10px}
   .dtpop-fields[hidden]{display:none}
   .dtpop-fields.dtpop-month{grid-template-columns:1fr 1fr!important}
+
+  /* postponed sessions — date TBC (07.12.2026) */
+  .sess-tbc{background:none;border:1px dashed var(--line);border-radius:999px;color:var(--muted);font:600 10px var(--display);letter-spacing:.12em;padding:5px 9px;cursor:pointer;align-self:center}
+  .sess-tbc:hover{color:var(--white);border-color:var(--grey)}
+  .sess-tbc.on{color:var(--amber);border:1px solid var(--amber);background:var(--amber-soft)}
+  .sess-row.is-tbc .f-d,.sess-row.is-tbc .f-t,.sess-row.is-tbc .tzp{opacity:.35;text-decoration:line-through}
+  .sess-postpone{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font-size:12.5px;color:var(--ink)}
+  .sess-postpone .pp-lbl{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);font-weight:600}
+  .sess-postpone select{background:var(--surface);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-size:13px;padding:6px 8px}
+  .sess-postpone .btn{padding:7px 14px}
+  .sess-postpone em{font-style:normal;font-size:11px;color:#5d5d63;flex-basis:100%}
+  .session.s-tbc .session-top{color:var(--muted);border-style:dashed;background:transparent}
+  .session.s-tbc .session-dot{background:var(--muted)!important;box-shadow:none!important}
 </style>
 </head>
 <body>
@@ -1589,6 +1603,14 @@
     <h2 id="sessTitle">Sessions</h2>
     <div class="sess-list" id="sessList"></div>
     <button type="button" class="btn sess-add" id="sessAdd">+ Add session</button>
+    <div class="sess-postpone" id="sessPostpone">
+      <span class="pp-lbl">Postponed?</span>
+      <span>Move the project to</span>
+      <select id="ppMonth" aria-label="Month"></select>
+      <select id="ppYear" aria-label="Year"></select>
+      <button type="button" class="btn" id="ppGo">Postpone</button>
+      <em>upcoming sessions before that month become “date TBC” and leave the calendar — same as picking the month on the card</em>
+    </div>
     <div class="sess-hint">Date and time are yours (Kyiv). Client abroad? Start typing the city they live in — their time is worked out automatically for that exact date, clock changes included. Each session gets its own calendar event with reminders 8 h and 1 h before. <b>Remote</b> books the whole day for the project — an all-day event in your calendar.</div>
     <div class="modal-actions">
       <button class="btn" id="sessCancel">Cancel</button>
@@ -1924,7 +1946,7 @@
   }
   function rowFromSession(x){
     var tz = isClientTz(x.tz) ? x.tz : null;
-    return { id:x.id, project_id:x.projectId, starts_at:x.startsAt, mode:sessMode(x), note:x.note||"",
+    return { id:x.id, project_id:x.projectId, starts_at:x.startsAt, mode:sessMode(x), note:x.note||"", tbc:!!x.tbc,
       tz: tz, tz_at: tz ? (x.tzAt||null) : null, tz_city: tz ? (x.tzCity||null) : null };
   }
   function cloudUpsertSession(x){ pending["s:"+x.id] = {op:"upsert", v:++pendingVer}; savePending(); flushPending(); }
@@ -2001,7 +2023,7 @@
     sb.from("project_sessions").select("id,project_id,starts_at,mode,note,tz,tz_at,tz_city").order("starts_at",{ascending:true}).then(function(res){
       if(res.error){ console.error("load sessions", res.error); return; }
       var local = {}; state.sessions.forEach(function(x){ local[x.id]=x; });
-      var cloud = (res.data||[]).map(function(r){ return {id:r.id, projectId:r.project_id, startsAt:r.starts_at, mode:r.mode, note:r.note||"", tz:r.tz||"", tzAt:r.tz_at||"", tzCity:r.tz_city||""}; });
+      var cloud = (res.data||[]).map(function(r){ return {id:r.id, projectId:r.project_id, startsAt:r.starts_at, mode:r.mode, note:r.note||"", tbc:!!r.tbc, tz:r.tz||"", tzAt:r.tz_at||"", tzCity:r.tz_city||""}; });
       // your Kyiv time is the anchor; the client's time is derived from it (fixes itself if zone rules change)
       cloud.forEach(function(x){
         if(!isClientTz(x.tz) || pending["s:"+x.id]) return;
@@ -2528,8 +2550,11 @@
   // a remote day stays "upcoming" until that day is over
   function sessUntil(x){ return isRemote(x) ? (x.startsAt||"").slice(0,10) + "T23:59" : (x.startsAt||""); }
   function sessWhen(x){ return isRemote(x) ? fmtNumericDate((x.startsAt||"").slice(0,10)) : fmtNumericDateTime(x.startsAt); }
-  function sessionsOf(pid){
-    return state.sessions.filter(function(x){ return x.projectId===pid; })
+  // TBC = postponed, date to be confirmed: kept in the project but out of every schedule and the calendar
+  function liveSessions(){ return state.sessions.filter(function(x){ return !x.tbc; }); }
+  function tbcSessionsOf(pid){ return state.sessions.filter(function(x){ return x.projectId===pid && x.tbc; }); }
+  function sessionsOf(pid, all){
+    return state.sessions.filter(function(x){ return x.projectId===pid && (all || !x.tbc); })
       .sort(function(a,b){ return a.startsAt < b.startsAt ? -1 : 1; });
   }
   function nextSessionOf(pid){
@@ -2539,6 +2564,12 @@
   }
   function sessionMarkup(p){
     var info = nextSessionOf(p.id), mobile = isMobileWidth();
+    var tbc = tbcSessionsOf(p.id);
+    if(!info.upcoming && tbc.length){        // postponed: show "TBC" rather than an old past session
+      return '<button type="button" class="session sess-btn s-tbc" data-act="sessions" title="Postponed — session date to be confirmed">'+
+        '<span class="session-top"><span class="session-dot"></span><span class="sess-mode">'+(mobile?MODE_SHORT[sessMode(tbc[0])]:MODE_LABEL[sessMode(tbc[0])])+' · TBC</span>'+
+        (tbc.length>1?'<span class="sess-more">+'+(tbc.length-1)+'</span>':'')+'</span></button>';
+    }
     if(!info.count){
       return '<button type="button" class="session sess-btn s-none" data-act="sessions" title="Add a session">'+
         '<span class="session-top"><span class="session-dot"></span><span class="sess-mode">'+(mobile?"+ Session":"+ Add session")+'</span></span></button>';
@@ -2645,7 +2676,7 @@
     var html = "", t = new Date(); t.setHours(0,0,0,0);
     for(var i=0;i<7;i++){
       var d = new Date(t); d.setDate(t.getDate()+i); var ds = localDateStr(d), wd = d.getDay();
-      var it = state.sessions.filter(function(x){ return byId[x.projectId] && (x.startsAt||"").slice(0,10)===ds; })
+      var it = liveSessions().filter(function(x){ return byId[x.projectId] && (x.startsAt||"").slice(0,10)===ds; })
         .sort(function(a,b){ return a.startsAt < b.startsAt ? -1 : 1; });
       html += '<div class="wk-d'+(i===0?' today':'')+(wd===0||wd===6?' weekend':'')+'"><div class="wk-h">'+
         d.toLocaleDateString("en-GB",{weekday:"short"})+' <b>'+d.getDate()+'</b>'+(i===0?'<small>today</small>':i===1?'<small>tomorrow</small>':'')+'</div>'+
@@ -2667,11 +2698,11 @@
     var limit = null;
     if(ui.schedDays !== "all"){ var d = new Date(); d.setDate(d.getDate() + (+ui.schedDays)); limit = localDateStr(d) + "T23:59"; }
     var byId = {}; state.projects.forEach(function(p){ byId[p.id] = p; });
-    var list = state.sessions.filter(function(x){ return byId[x.projectId] && sessUntil(x) >= now && (!limit || x.startsAt <= limit); })
+    var list = liveSessions().filter(function(x){ return byId[x.projectId] && sessUntil(x) >= now && (!limit || x.startsAt <= limit); })
       .sort(function(a,b){ return a.startsAt < b.startsAt ? -1 : 1; });
     // badge on the button: sessions in the next 7 days
     var wk = new Date(); wk.setDate(wk.getDate()+7); var wkLim = localDateStr(wk) + "T23:59";
-    var n7 = state.sessions.filter(function(x){ return byId[x.projectId] && sessUntil(x) >= now && x.startsAt <= wkLim; }).length;
+    var n7 = liveSessions().filter(function(x){ return byId[x.projectId] && sessUntil(x) >= now && x.startsAt <= wkLim; }).length;
     document.getElementById("schedCount").textContent = n7 ? n7 : "";
     if(!list.length){
       body.innerHTML = '<div class="sched-empty">No sessions '+(ui.schedDays==="all" ? "planned" : "in the next "+ui.schedDays+" days")+'. Add one from a project card.</div>';
@@ -2923,9 +2954,19 @@
   }
   function openSessionPicker(p, anchor){ openDatePicker(p, "session", anchor); }
   function closeSessionPicker(){ document.getElementById("dtPop").hidden = true; dtPopProject = null; dtPopField = null; }
+  // a project moved to a later month: its upcoming sessions dated before that month become "date TBC"
+  function tbcBeforeMonth(p, ym){
+    if(!ym) return 0;
+    var now = nowLocalInput(), n = 0;
+    sessionsOf(p.id).forEach(function(x){
+      if(sessUntil(x) >= now && x.startsAt.slice(0,7) < ym){ x.tbc = true; cloudUpsertSession(x); n++; }
+    });
+    return n;
+  }
   function applyDatePicker(value){
     var p = dtPopProject, f = DATE_FIELDS[dtPopField]; if(!p || !f) return;
     p[f.key] = value;
+    if(dtPopField==="planned_for" && value) tbcBeforeMonth(p, value.slice(0,7));
     closeSessionPicker();
     renderAll(); save(); cloudUpsert(p);
   }
@@ -2961,7 +3002,7 @@
     var end = calAddDays(mon, 7), first = localDateStr(mon), last = localDateStr(calAddDays(mon, 6));
     var timed = [], allday = [];
     var byId = {}; state.projects.forEach(function(p){ byId[p.id] = p; });
-    state.sessions.forEach(function(x){
+    liveSessions().forEach(function(x){
       var p = byId[x.projectId]; if(!p) return;
       var s = calParse(x.startsAt); if(!s || x.startsAt.length < 16) return;
       if(isRemote(x)){                       // the whole day: shown in the All-day row
@@ -3116,10 +3157,17 @@
   var sessEditPid = null, sessDraft = [];
   function openSessions(p){
     sessEditPid = p.id;
-    sessDraft = sessionsOf(p.id).map(function(x){ return {id:x.id, startsAt:x.startsAt, mode:x.mode, note:x.note||"",
+    sessDraft = sessionsOf(p.id, true).map(function(x){ return {id:x.id, startsAt:x.startsAt, mode:x.mode, note:x.note||"", tbc:!!x.tbc,
       tz: isClientTz(x.tz) ? x.tz : "", tzAt: isClientTz(x.tz) ? tzConvert(x.startsAt, KYIV_TZ, x.tz) : "", tzCity: isClientTz(x.tz) ? (x.tzCity||"") : ""}; });
     if(!sessDraft.length) sessDraft.push(newSessionDraft());
     document.getElementById("sessTitle").textContent = "Sessions · " + (projName(p)||"Untitled");
+    (function(){
+      var y0 = new Date().getFullYear(), nx = new Date(); nx.setDate(1); nx.setMonth(nx.getMonth()+1);
+      var cur = p.startAt && p.startAt.slice(0,7) > todayStr().slice(0,7) ? p.startAt.slice(0,7) : nx.getFullYear()+"-"+String(nx.getMonth()+1).padStart(2,"0");
+      document.getElementById("ppMonth").innerHTML = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].map(function(m,i){ return '<option value="'+String(i+1).padStart(2,"0")+'">'+m+'</option>'; }).join("");
+      document.getElementById("ppYear").innerHTML = [y0,y0+1,y0+2].map(function(y){ return '<option>'+y+'</option>'; }).join("");
+      document.getElementById("ppMonth").value = cur.slice(5,7); document.getElementById("ppYear").value = cur.slice(0,4);
+    })();
     renderSessDraft();
     showOverlay("sessOverlay");
   }
@@ -3305,13 +3353,14 @@
     if(!sessDraft.length){ box.innerHTML = '<div class="sess-empty">No sessions — add one below.</div>'; return; }
     box.innerHTML = sessDraft.map(function(x, i){
       var wall = x.startsAt||"";
-      return '<div class="sess-row'+(sessUntil(x) && sessUntil(x) < now ? ' past' : '')+(isRemote(x) ? ' is-remote' : '')+'" data-i="'+i+'">'+
+      return '<div class="sess-row'+(!x.tbc && sessUntil(x) && sessUntil(x) < now ? ' past' : '')+(isRemote(x) ? ' is-remote' : '')+(x.tbc ? ' is-tbc' : '')+'" data-i="'+i+'">'+
         '<input class="f-d" type="date" data-k="d" value="'+esc(wall.slice(0,10))+'" aria-label="Date">'+
         '<input class="f-t" type="time" data-k="t" step="300" value="'+esc(wall.slice(11,16))+'" aria-label="Time">'+
         tzPickerHtml(x)+
         '<select class="f-m" data-k="m" aria-label="Online, offline or remote" title="Remote = the whole day is booked for this project">'+
           ["online","offline","remote"].map(function(m){ return '<option value="'+m+'"'+(sessMode(x)===m?" selected":"")+'>'+MODE_LABEL[m]+'</option>'; }).join("")+'</select>'+
         '<input class="f-n" type="text" data-k="n" maxlength="60" placeholder="first look / review / final" value="'+esc(x.note||"")+'" aria-label="Note">'+
+        '<button type="button" class="sess-tbc'+(x.tbc?' on':'')+'" data-k="tbc" title="Postponed — date to be confirmed (no calendar event)">TBC</button>'+
         '<button type="button" class="sess-x" data-k="x" title="Remove session" aria-label="Remove session">×</button>'+
         '<div class="sess-tz" data-k="h">'+sessHintHtml(wall, x.tz, x.tzCity)+'</div>'+
       '</div>';
@@ -3345,13 +3394,13 @@
     readSessDraft();
     var pid = sessEditPid; if(!pid) return;
     var keep = sessDraft.filter(function(x){ return x.startsAt; });
-    var before = sessionsOf(pid), keepIds = {};
+    var before = sessionsOf(pid, true), keepIds = {};
     keep.forEach(function(x){
       keepIds[x.id] = 1;
       var cur = state.sessions.find(function(y){ return y.id===x.id; });
       if(!cur){ cur = {id:x.id, projectId:pid}; state.sessions.push(cur); }
-      var changed = cur.startsAt!==x.startsAt || cur.mode!==x.mode || (cur.note||"")!==x.note || (cur.tz||"")!==(x.tz||"") || (cur.tzAt||"")!==(x.tzAt||"") || (cur.tzCity||"")!==(x.tzCity||"");
-      cur.startsAt = x.startsAt; cur.mode = x.mode; cur.note = x.note; cur.tz = x.tz||""; cur.tzAt = x.tzAt||""; cur.tzCity = x.tzCity||"";
+      var changed = !!cur.tbc!==!!x.tbc || cur.startsAt!==x.startsAt || cur.mode!==x.mode || (cur.note||"")!==x.note || (cur.tz||"")!==(x.tz||"") || (cur.tzAt||"")!==(x.tzAt||"") || (cur.tzCity||"")!==(x.tzCity||"");
+      cur.startsAt = x.startsAt; cur.mode = x.mode; cur.note = x.note; cur.tbc = !!x.tbc; cur.tz = x.tz||""; cur.tzAt = x.tzAt||""; cur.tzCity = x.tzCity||"";
       if(changed) cloudUpsertSession(cur);
     });
     before.forEach(function(x){
@@ -3839,12 +3888,34 @@
 
     document.getElementById("sessAdd").addEventListener("click", function(){ readSessDraft(); sessDraft.push(newSessionDraft()); renderSessDraft(); });
     document.getElementById("sessList").addEventListener("click", function(e){
+      var tb = e.target.closest('[data-k="tbc"]');
+      if(tb){ readSessDraft(); var sx = sessDraft[+tb.closest(".sess-row").dataset.i]; if(sx){ sx.tbc = !sx.tbc; } renderSessDraft(); return; }
       var x = e.target.closest('[data-k="x"]'); if(!x) return;
       readSessDraft(); sessDraft.splice(+x.closest(".sess-row").dataset.i, 1); renderSessDraft();
     });
     bindTzPicker(document.getElementById("sessList"));
     document.querySelector("#sessOverlay .modal").addEventListener("scroll", function(){
       [].forEach.call(document.querySelectorAll("#sessList .tzp"), function(w){ if(!w.querySelector(".tzp-list").hidden) tzpPlace(w); });
+    });
+    // picking a new date for a "TBC" session confirms it again
+    document.getElementById("sessList").addEventListener("change", function(e){
+      var k = e.target.dataset && e.target.dataset.k; if(k!=="d" && k!=="t") return;
+      var row = e.target.closest(".sess-row"); if(!row || !row.classList.contains("is-tbc")) return;
+      var sx = sessDraft[+row.dataset.i]; if(sx) sx.tbc = false;
+      row.classList.remove("is-tbc"); var b = row.querySelector('[data-k="tbc"]'); if(b) b.classList.remove("on");
+    });
+    // postpone: the project moves to a month, its upcoming sessions become "date TBC"
+    document.getElementById("ppGo").addEventListener("click", function(){
+      var p = state.projects.find(function(x){ return x.id===sessEditPid; }); if(!p) return;
+      readSessDraft();
+      var now = nowLocalInput(), n = 0;
+      var ym = document.getElementById("ppYear").value + "-" + document.getElementById("ppMonth").value;
+      sessDraft.forEach(function(x){ if(x.startsAt && !x.tbc && sessUntil(x) >= now && x.startsAt.slice(0,7) < ym){ x.tbc = true; n++; } });
+      p.startAt = ym + "-01";
+      if(p.status!=="planned"){ p.status = "planned"; stampStage(p); }
+      save(); cloudUpsert(p);
+      renderSessDraft();
+      document.getElementById("sessSave").click();
     });
     ["input","change"].forEach(function(ev){
       document.getElementById("sessList").addEventListener(ev, function(e){
