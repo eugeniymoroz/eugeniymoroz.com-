@@ -2020,7 +2020,7 @@
   }
   function loadSessionsFromCloud(){
     if(!sb || !session) return;
-    sb.from("project_sessions").select("id,project_id,starts_at,mode,note,tz,tz_at,tz_city").order("starts_at",{ascending:true}).then(function(res){
+    sb.from("project_sessions").select("id,project_id,starts_at,mode,note,tbc,tz,tz_at,tz_city").order("starts_at",{ascending:true}).then(function(res){
       if(res.error){ console.error("load sessions", res.error); return; }
       var local = {}; state.sessions.forEach(function(x){ local[x.id]=x; });
       var cloud = (res.data||[]).map(function(r){ return {id:r.id, projectId:r.project_id, startsAt:r.starts_at, mode:r.mode, note:r.note||"", tbc:!!r.tbc, tz:r.tz||"", tzAt:r.tz_at||"", tzCity:r.tz_city||""}; });
