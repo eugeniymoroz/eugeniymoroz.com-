@@ -3465,9 +3465,14 @@
           var have = {}; (r2.data||[]).forEach(function(x){ have[x.variant] = htmlToLines(x.html); });
           payTpls = tplDefaults().map(function(t, i){
             var key = t.id==="def-paypal" ? "paypal" : (t.id.indexOf("def-card-")===0 ? "card-" + t.id.slice(9) : "");
-            return {id:uid(), name:t.name, lines: (have[key] && have[key].length) ? have[key] : t.lines, sort:i};
+            // fixed ids (tpl-paypal, tpl-card-USD…): two devices doing the first run at once write the same rows, no copies
+            return {id:t.id.replace(/^def-/, "tpl-"), name:t.name, lines: (have[key] && have[key].length) ? have[key] : t.lines, sort:i};
           });
-          payTpls.forEach(function(t){ sb.from("payment_templates").upsert({id:t.id, name:t.name, lines:t.lines, sort:t.sort}).then(function(){}); });
+          // ignoreDuplicates: a late device never overwrites a template already created (or edited) by another one
+          return sb.from("payment_templates").upsert(payTpls.map(function(t){ return {id:t.id, name:t.name, lines:t.lines, sort:t.sort}; }),
+            {onConflict:"id", ignoreDuplicates:true}).then(function(){
+            return sb.from("payment_templates").select("id,name,lines,sort").order("sort").then(function(r3){ if(!r3.error && r3.data && r3.data.length) payTpls = r3.data; });
+          });
         });
       }
     }).then(function(){ try{ localStorage.setItem(TPL_CACHE, JSON.stringify(payTpls)); }catch(e){} });
