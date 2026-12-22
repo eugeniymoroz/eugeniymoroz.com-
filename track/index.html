@@ -2818,8 +2818,24 @@
       if(nm) inlineEdit(nm, p, "project", {placeholder:"Project title"});
     }
   }
+  // Leaving an inline field with a mouse click / tap: redraw the list only after that click has landed.
+  // (Redrawing on blur replaced the button under the cursor, so the first click was lost.)
+  var mouseIsDown = false, lateRender = null;
+  document.addEventListener("mousedown", function(){ mouseIsDown = true; }, true);
+  document.addEventListener("mouseup", function(){ mouseIsDown = false; if(lateRender) setTimeout(tryLateRender, 0); }, true);
+  function tryLateRender(){
+    if(!lateRender) return;
+    var a = document.activeElement;
+    clearTimeout(lateRender);
+    if(a && a.tagName==="SELECT" && a.closest("#list")){ lateRender = setTimeout(tryLateRender, 500); return; }   // its menu may be open
+    lateRender = null; renderAll();
+  }
   function inlineEdit(el, p, field, opts){
     opts = opts || {};
+    if(lateRender){   // straight from one inline field to another: redraw first, then take the fresh element
+      clearTimeout(lateRender); lateRender = null; renderAll();
+      el = document.querySelector('.row[data-id="'+p.id+'"] [data-act="'+(field==="amount"?"editamount":"editname")+'"]') || el;
+    }
     if(el.querySelector("input")) return;
     var inp = document.createElement("input");
     inp.className = "inline-input";
@@ -2834,7 +2850,9 @@
       if(done) return; done = true;
       if(field==="amount"){ p.amount = parseFloat(inp.value)||0; }
       else { p[field] = inp.value.trim(); }
-      save(); cloudUpsert(p); renderAll();
+      save(); cloudUpsert(p);
+      if(mouseIsDown){ clearTimeout(lateRender); lateRender = setTimeout(tryLateRender, 1500); }   // normally runs right after mouseup
+      else renderAll();
     }
     inp.addEventListener("keydown", function(e){
       if(e.key==="Enter"){ e.preventDefault(); commit(); }
