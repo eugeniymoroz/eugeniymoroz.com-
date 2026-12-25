@@ -845,6 +845,68 @@
   .hero-contact:hover .contact-flyout,
   .hero-contact:focus-within .contact-flyout { transform: translateX(-50%); }
 
+  /* ---------- BLOG FLYOUT (articles on hover / tap) ---------- */
+  .nav-blog { position: relative; display: inline-flex; align-items: center; }
+  .blog-trigger {
+    font: inherit;
+    font-size: 0.78rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: color 0.3s var(--ease), transform 0.3s var(--ease);
+  }
+  .nav-blog:hover .blog-trigger,
+  .nav-blog:focus-within .blog-trigger,
+  .nav-blog.open .blog-trigger { color: var(--white); transform: scale(1.18); }
+  .blog-flyout {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    padding-top: 16px;            /* hover bridge */
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -6px);
+    transition: opacity 0.35s var(--ease), transform 0.35s var(--ease), visibility 0.35s;
+    z-index: 1200;
+  }
+  .nav-blog:hover .blog-flyout,
+  .nav-blog:focus-within .blog-flyout,
+  .nav-blog.open .blog-flyout { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+  .nav-blog.closed .blog-flyout { opacity: 0; visibility: hidden; }
+  .blog-panel {
+    width: max-content;
+    max-width: 270px;
+    background: rgba(18,18,20,0.96);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.35);
+    overflow: hidden;
+    text-wrap: balance;
+  }
+  .nav-links .blog-item {
+    display: block;
+    padding: 18px 22px;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text-dim);
+  }
+  .nav-links .blog-item::after { content: none; }
+  .nav-links .blog-item strong {
+    display: block;
+    margin-bottom: 4px;
+    font-family: var(--head, "Space Grotesk", sans-serif);
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--white);
+  }
+  .nav-links .blog-item:hover,
+  .nav-links .blog-item:focus-visible { transform: none; color: var(--text); background: rgba(255,255,255,0.06); }
+
   /* ---------- FOOTER ---------- */
   .footer {
     max-width: var(--maxw);
@@ -970,7 +1032,7 @@
   }
   @media (max-width: 520px) {
     .nav { padding: 16px 20px; }
-    .nav-links a { font-size: 0.68rem; letter-spacing: 0.1em; }
+    .nav-links a, .blog-trigger, .nav-contact .pop-trigger { font-size: 0.68rem; letter-spacing: 0.1em; }
     .hero-nav { gap: 10px; }
     .hero-link { padding: 12px 18px; letter-spacing: 0.14em; }
   }
@@ -999,6 +1061,14 @@
     <nav class="nav-links">
       <a href="#about">About</a>
       <a href="#work">Portfolio</a>
+      <div class="nav-blog">
+        <button type="button" class="blog-trigger" aria-expanded="false" aria-controls="blogMenu">Blog</button>
+        <div class="blog-flyout" id="blogMenu">
+          <div class="blog-panel">
+            <a class="blog-item" href="delivery/"><strong>Project Delivery</strong>How to send your edit for color grading</a>
+          </div>
+        </div>
+      </div>
       <div class="nav-contact">
         <a href="#contact" class="pop-trigger">Contact</a>
         <div class="contact-flyout">
@@ -1168,6 +1238,24 @@
       autoRaf: true,
     });
     window.__lenis = lenis;
+  })();
+
+  /* ---- Blog flyout: hover on desktop, tap on touch, Esc closes ---- */
+  (function initBlogMenu() {
+    const box = document.querySelector(".nav-blog");
+    if (!box) return;
+    const btn = box.querySelector(".blog-trigger");
+    const set = (open) => {
+      box.classList.toggle("open", open);
+      box.classList.toggle("closed", !open);
+      btn.setAttribute("aria-expanded", open);
+    };
+    const reset = () => { box.classList.remove("open", "closed"); btn.setAttribute("aria-expanded", "false"); };
+    btn.addEventListener("click", () => set(!box.classList.contains("open")));
+    box.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") reset(); });
+    box.addEventListener("focusout", (e) => { if (!box.contains(e.relatedTarget)) reset(); });
+    document.addEventListener("click", (e) => { if (!box.contains(e.target)) reset(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
   })();
 
   /* ---- Background reel ----
