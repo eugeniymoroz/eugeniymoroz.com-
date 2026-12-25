@@ -164,6 +164,8 @@
   .row:last-child { border-bottom: 0; }
   .row h3 { font-family: var(--head); font-weight: 500; font-size: 1.3rem; line-height: 1.3; color: var(--white); }
   .copy > * + * { margin-top: 22px; }
+  .copy h4 { font-family: var(--head); font-weight: 500; font-size: 1.05rem; color: var(--white); padding-top: 10px; }
+  .copy h4 + * { margin-top: 12px; }
   .copy p, .copy li { max-width: 68ch; }
   .steps { list-style: none; counter-reset: s; }
   .steps li { counter-increment: s; position: relative; padding: 0 0 14px 44px; }
@@ -362,6 +364,37 @@
           </div>
         </div>
         <div class="row reveal">
+          <h3>Збір матеріалу</h3>
+          <div class="copy">
+            <p>Зберіть у папку 03_FOOTAGE тільки ті файли, які використані на фінальному таймлайні. Копіюйте файли цілими, без обрізання та перекодування. Зробіть це до експорту XML.</p>
+            <h4>Premiere Pro</h4>
+            <ol class="steps">
+              <li>Відкрийте File → Project Manager і позначте тільки фінальну секвенцію.</li>
+              <li>У Resulting Project оберіть Collect Files and Copy to New Location. Не обирайте Consolidate and Transcode.</li>
+              <li>Увімкніть Exclude Unused Clips. Вимкніть файли прев’ю, audio conform і Rename Media Files to Match Clip Names.</li>
+              <li>У Destination Path вкажіть 03_FOOTAGE, натисніть Calculate, щоб перевірити обсяг, потім OK.</li>
+              <li>Відкрийте новий проєкт із цієї папки й експортуйте XML з нього, а не зі старого проєкту.</li>
+            </ol>
+            <h4>DaVinci Resolve</h4>
+            <ol class="steps">
+              <li>Відкрийте File → Media Management, вкладку Timelines, і виберіть фінальний таймлайн.</li>
+              <li>Оберіть Copy і варіант із використаним матеріалом (used media) без обрізання, тобто без frame handles.</li>
+              <li>Вкажіть папку 03_FOOTAGE й увімкніть перепідключення до нових файлів (relink).</li>
+              <li>Перевірте таймлайн і експортуйте DRP або DRT.</li>
+            </ol>
+            <h4>Final Cut Pro</h4>
+            <ol class="steps">
+              <li>Виберіть фінальний проєкт і File → Copy Project to Library → New Library.</li>
+              <li>Увімкніть Copy media stored in external locations. Вимкніть Optimized media і Proxy media.</li>
+              <li>У Modify Settings для Media оберіть In Library і збережіть бібліотеку в 03_FOOTAGE.</li>
+              <li>Відкрийте нову бібліотеку, експортуйте XML з неї та надішліть обидва файли.</li>
+            </ol>
+            <h4>Avid Media Composer</h4>
+            <p>Передайте знімальні карти цілком. Якщо це завеликий обсяг, спершу запитайте: Consolidate і Transcode можуть створити нові файли замість оригіналів з камери.</p>
+            <p>Щоб перевірити результат, від’єднайте диск із вихідниками й відкрийте зібраний проєкт. Якщо всі кліпи відтворюються, папка повна. Чого бракує, додайте вручну.</p>
+          </div>
+        </div>
+        <div class="row reveal">
           <h3>Експорт таймлайна</h3>
           <div class="copy">
             <table class="spec">
@@ -381,8 +414,7 @@
           <div class="copy">
             <ul class="points">
               <li>Потрібні оригінальні файли з камери: RAW, Log або інший формат, у якому велася зйомка. Проксі та перекодовані копії не підходять.</li>
-              <li>Найнадійніше передати знімальні карти цілком, з початковою структурою папок. Особливо це важливо для RED, Sony та Canon.</li>
-              <li>Якщо матеріалу забагато, передайте лише кліпи з монтажу, але цілими файлами. У Premiere Pro це File → Project Manager → Collect Files and Copy to New Location.</li>
+              <li>Зазвичай достатньо файлів, зібраних із таймлайна. Якщо зібрати не вдається або бракує кліпів, передайте знімальні карти цілком, з початковою структурою папок. Особливо це важливо для RED, Sony та Canon.</li>
               <li>Стокові відео, матеріал із дрона та телефона теж потрібні, якщо вони є в монтажі.</li>
             </ul>
           </div>
@@ -502,7 +534,7 @@
       <div class="checks reveal">
         <ul data-for="a">
           <li><label><input type="checkbox" /><span>XML або DRP імпортовано в новий порожній проєкт: усі кліпи на місці, немає Media Offline</span></label></li>
-          <li><label><input type="checkbox" /><span>У папці лежать оригінали, а не проксі</span></label></li>
+          <li><label><input type="checkbox" /><span>XML або DRP експортовано із зібраного проєкту, у папці лежать оригінали, а не проксі</span></label></li>
         </ul>
         <ul data-for="b">
           <li><label><input type="checkbox" /><span>Файл у ProRes 4444, у роздільній здатності вихідників, експортований з оригіналів</span></label></li>
@@ -621,6 +653,37 @@
           </div>
         </div>
         <div class="row reveal">
+          <h3>Collect the media</h3>
+          <div class="copy">
+            <p>Gather only the files used on the final timeline into 03_FOOTAGE. Copy the files whole, without trimming or transcoding. Do this before exporting the XML.</p>
+            <h4>Premiere Pro</h4>
+            <ol class="steps">
+              <li>Open File → Project Manager and tick only the final sequence.</li>
+              <li>Under Resulting Project choose Collect Files and Copy to New Location. Do not choose Consolidate and Transcode.</li>
+              <li>Turn on Exclude Unused Clips. Turn off preview files, audio conform files and Rename Media Files to Match Clip Names.</li>
+              <li>Set 03_FOOTAGE as the Destination Path, click Calculate to check the size, then OK.</li>
+              <li>Open the new project from that folder and export the XML from it, not from the old project.</li>
+            </ol>
+            <h4>DaVinci Resolve</h4>
+            <ol class="steps">
+              <li>Open File → Media Management, the Timelines tab, and select the final timeline.</li>
+              <li>Choose Copy and the used media option without trimming, so no frame handles.</li>
+              <li>Set 03_FOOTAGE as the destination and turn on relinking to the new files.</li>
+              <li>Check the timeline, then export the DRP or DRT.</li>
+            </ol>
+            <h4>Final Cut Pro</h4>
+            <ol class="steps">
+              <li>Select the final project and choose File → Copy Project to Library → New Library.</li>
+              <li>Turn on Copy media stored in external locations. Turn off Optimized media and Proxy media.</li>
+              <li>In Modify Settings set Media to In Library and save the library to 03_FOOTAGE.</li>
+              <li>Open the new library, export the XML from it and send both.</li>
+            </ol>
+            <h4>Avid Media Composer</h4>
+            <p>Send complete camera cards. If that is too much, ask first: Consolidate and Transcode can create new files instead of the camera originals.</p>
+            <p>To check the result, disconnect the drive with the original footage and open the collected project. If every clip plays, the folder is complete. Add anything that is missing by hand.</p>
+          </div>
+        </div>
+        <div class="row reveal">
           <h3>Timeline export</h3>
           <div class="copy">
             <table class="spec">
@@ -640,8 +703,7 @@
           <div class="copy">
             <ul class="points">
               <li>Send the original camera files: RAW, Log or whatever format was recorded. Proxies and transcoded copies are not suitable.</li>
-              <li>The safest option is to send complete camera cards with their original folder structure. This matters most for RED, Sony and Canon.</li>
-              <li>If there is too much footage, send only the clips used in the edit, but as full files. In Premiere Pro: File → Project Manager → Collect Files and Copy to New Location.</li>
+              <li>Usually the collected files from the timeline are enough. If collecting fails or clips are missing, send complete camera cards with their original folder structure. This matters most for RED, Sony and Canon.</li>
               <li>Include stock, drone and phone footage if it is used in the edit.</li>
             </ul>
           </div>
@@ -761,7 +823,7 @@
       <div class="checks reveal">
         <ul data-for="a">
           <li><label><input type="checkbox" /><span>The XML or DRP was imported into a new empty project: all clips are there, no Media Offline</span></label></li>
-          <li><label><input type="checkbox" /><span>The folder contains original files, not proxies</span></label></li>
+          <li><label><input type="checkbox" /><span>The XML or DRP was exported from the collected project, and the folder contains original files, not proxies</span></label></li>
         </ul>
         <ul data-for="b">
           <li><label><input type="checkbox" /><span>The file is ProRes 4444 in the source resolution, exported from the originals</span></label></li>
